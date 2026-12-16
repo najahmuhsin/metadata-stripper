@@ -1,0 +1,13 @@
+
+
+#dropzone {
+  border: 3px dashed gray;
+  padding: 40px;
+  text-align: center;
+  margin: 20px 0;
+}
+
+#dropzone.active {
+  border-color: dodgerblue;
+  background-color: #eef6ff;
+}

@@ -1,0 +1,4 @@
+# Never commit test photos: they may contain real GPS data!
+*.jpg
+*.jpeg
+*.png
