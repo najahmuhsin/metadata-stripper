@@ -3,6 +3,7 @@ console.log("script loaded");
 const picker = document.getElementById("picker");
 const output = document.getElementById("output");
 const dropzone = document.getElementById("dropzone");
+const preview = document.getElementById("preview");
 
 function handleFile(file) {
   if (!file) {
@@ -15,7 +16,19 @@ function handleFile(file) {
     return;
   }
 
-  output.textContent = "You chose: " + file.name + " (" + file.size + " bytes, " + file.type + ")";
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+
+  img.onload = function () {
+    output.textContent =
+      "File: " + file.name + "\n" +
+      "Type: " + file.type + "\n" +
+      "Size: " + file.size + " bytes\n" +
+      "Dimensions: " + img.naturalWidth + " x " + img.naturalHeight + " px";
+    preview.src = url;
+  };
+
+  img.src = url;
 }
 
 picker.addEventListener("change", function () {

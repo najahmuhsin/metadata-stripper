@@ -11,3 +11,13 @@
   border-color: dodgerblue;
   background-color: #eef6ff;
 }
+
+#preview {
+  max-width: 100%;
+  max-height: 400px;
+  margin-top: 16px;
+}
+
+#output {
+  white-space: pre-line;
+}
