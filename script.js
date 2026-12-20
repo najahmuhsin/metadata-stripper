@@ -4,6 +4,7 @@ const picker = document.getElementById("picker");
 const output = document.getElementById("output");
 const dropzone = document.getElementById("dropzone");
 const preview = document.getElementById("preview");
+let cleanBlob = null;
 
 function handleFile(file) {
   if (!file) {
@@ -26,6 +27,17 @@ function handleFile(file) {
       "Size: " + file.size + " bytes\n" +
       "Dimensions: " + img.naturalWidth + " x " + img.naturalHeight + " px";
     preview.src = url;
+    const canvas = document.createElement("canvas");
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0);
+
+    canvas.toBlob(function (blob) {
+      cleanBlob = blob;
+      console.log("Clean file size:", blob.size, "bytes");
+    }, file.type, 0.92);
   };
 
   img.src = url;
