@@ -5,8 +5,12 @@ const output = document.getElementById("output");
 const dropzone = document.getElementById("dropzone");
 const preview = document.getElementById("preview");
 let cleanBlob = null;
+const downloadBtn = document.getElementById("download");
+let originalName = "image";
 
 function handleFile(file) {
+  downloadBtn.disabled = true;
+  cleanBlob = null;
   if (!file) {
     output.textContent = "No file chosen yet.";
     return;
@@ -16,6 +20,8 @@ function handleFile(file) {
     output.textContent = "Error: only JPEG and PNG files are supported.";
     return;
   }
+
+  originalName = file.name;
 
   const url = URL.createObjectURL(file);
   const img = new Image();
@@ -37,6 +43,7 @@ function handleFile(file) {
     canvas.toBlob(function (blob) {
       cleanBlob = blob;
       console.log("Clean file size:", blob.size, "bytes");
+      downloadBtn.disabled = false;
     }, file.type, 0.92);
   };
 
@@ -60,4 +67,20 @@ dropzone.addEventListener("drop", function (event) {
   event.preventDefault();            // stops the browser opening the image
   dropzone.classList.remove("active");
   handleFile(event.dataTransfer.files[0]);
+});
+
+downloadBtn.addEventListener("click", function () {
+  if (!cleanBlob) return;
+
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(cleanBlob);
+
+  // photo to clean photo
+  const dot = originalName.lastIndexOf(".");
+  const base = originalName.substring(0, dot);
+  const ext = originalName.substring(dot);
+  a.download = base + "-clean" + ext;
+
+  a.click();
+  URL.revokeObjectURL(a.href);
 });
