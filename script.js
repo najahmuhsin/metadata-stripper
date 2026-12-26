@@ -1,14 +1,28 @@
 
-console.log("script loaded");
 const picker = document.getElementById("picker");
 const output = document.getElementById("output");
 const dropzone = document.getElementById("dropzone");
 const preview = document.getElementById("preview");
+const comparison = document.getElementById("comparison");
 let cleanBlob = null;
 const downloadBtn = document.getElementById("download");
 let originalName = "image";
 
+
+function formatSize(bytes) {
+  if (bytes < 1024) {
+    return bytes + " B";
+  } else if (bytes < 1024 * 1024) {
+    return (bytes / 1024).toFixed(1) + " KB";
+  } else {
+    return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+  }
+}
+
+
 function handleFile(file) {
+  preview.removeAttribute("src");
+  comparison.textContent = "";
   downloadBtn.disabled = true;
   cleanBlob = null;
   if (!file) {
@@ -44,6 +58,20 @@ function handleFile(file) {
       cleanBlob = blob;
       console.log("Clean file size:", blob.size, "bytes");
       downloadBtn.disabled = false;
+      const diff = file.size - blob.size;
+      const percent = (Math.abs(diff) / file.size * 100).toFixed(1);
+      let change;
+      if (diff > 0) {
+        change = "(" + percent + "% smaller)";
+      } else if (diff < 0) {
+        change = "(" + percent + "% larger)";
+      } else {
+        change = "(same size)";
+      }
+
+      comparison.textContent =
+        "Before: " + formatSize(file.size) +
+        "  →  After: " + formatSize(blob.size) + " " + change;
     }, file.type, 0.92);
   };
 
@@ -82,5 +110,8 @@ downloadBtn.addEventListener("click", function () {
   a.download = base + "-clean" + ext;
 
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(function () {
+    URL.revokeObjectURL(a.href);
+  }, 1000);
+  
 });
