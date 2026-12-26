@@ -74,7 +74,7 @@ async function showExif(source, box) {
 function handleFile(file) {
   results.hidden = true;
   errorBox.textContent = "";
-  exifBefore.textContent = "Nothing yet.";
+  exifBefore.textContent = "No file chosen yet.";
   preview.removeAttribute("src");
   comparison.textContent = "";
   downloadBtn.disabled = true;
