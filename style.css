@@ -22,17 +22,20 @@
   white-space: pre-line;
 }
 
-#exif-before table {
+#exif-before table,
+#exif-after table {
   border-collapse: collapse;
   margin-top: 8px;
 }
 
-#exif-before td {
+#exif-before td,
+#exif-after td {
   border: 1px solid #ccc;
   padding: 4px 10px;
 }
 
-#exif-before td:first-child {
+#exif-before td:first-child,
+#exif-after td:first-child {
   font-weight: bold;
 }
 

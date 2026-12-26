@@ -10,6 +10,7 @@ const errorBox = document.getElementById("error");
 let cleanBlob = null;
 const downloadBtn = document.getElementById("download");
 let originalName = "image";
+const exifAfter = document.getElementById("exif-after");
 
 
 function formatSize(bytes) {
@@ -72,6 +73,7 @@ async function showExif(source, box) {
 }
 
 function handleFile(file) {
+    exifAfter.textContent = "No file chosen yet.";
   results.hidden = true;
   errorBox.textContent = "";
   exifBefore.textContent = "No file chosen yet.";
@@ -128,7 +130,10 @@ function handleFile(file) {
       comparison.textContent =
         "Before: " + formatSize(file.size) +
         "  →  After: " + formatSize(blob.size) + " " + change;
+
+        showExif(blob, exifAfter);
     }, file.type, 0.92);
+  
   };
 
   img.src = url;
