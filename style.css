@@ -21,3 +21,17 @@
 #output {
   white-space: pre-line;
 }
+
+#exif-before table {
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+
+#exif-before td {
+  border: 1px solid #ccc;
+  padding: 4px 10px;
+}
+
+#exif-before td:first-child {
+  font-weight: bold;
+}

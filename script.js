@@ -4,6 +4,7 @@ const output = document.getElementById("output");
 const dropzone = document.getElementById("dropzone");
 const preview = document.getElementById("preview");
 const comparison = document.getElementById("comparison");
+const exifBefore = document.getElementById("exif-before");
 let cleanBlob = null;
 const downloadBtn = document.getElementById("download");
 let originalName = "image";
@@ -19,8 +20,57 @@ function formatSize(bytes) {
   }
 }
 
+async function showExif(source, box) {
+  box.textContent = "Reading metadata...";
+
+  let data = null;
+  try {
+    data = await exifr.parse(source, true);
+  } catch (error) {
+    console.log("EXIF read failed:", error);
+  }
+
+  if (!data) {
+    box.textContent = "No metadata found.";
+    return;
+  }
+
+  const table = document.createElement("table");
+  let rows = 0;
+
+  for (const key in data) {
+    const value = data[key];
+    let text;
+
+    if (value instanceof Date) {
+      text = value.toLocaleString();
+    } else if (typeof value === "object") {
+      continue;               // skip raw binary or nested data
+    } else {
+      text = String(value);
+    }
+
+    const tr = document.createElement("tr");
+    const tdKey = document.createElement("td");
+    const tdValue = document.createElement("td");
+    tdKey.textContent = key;
+    tdValue.textContent = text;
+    tr.appendChild(tdKey);
+    tr.appendChild(tdValue);
+    table.appendChild(tr);
+    rows++;
+  }
+
+  box.textContent = "";
+  if (rows === 0) {
+    box.textContent = "No metadata found.";
+  } else {
+    box.appendChild(table);
+  }
+}
 
 function handleFile(file) {
+  exifBefore.textContent = "Nothing yet.";
   preview.removeAttribute("src");
   comparison.textContent = "";
   downloadBtn.disabled = true;
@@ -36,6 +86,7 @@ function handleFile(file) {
   }
 
   originalName = file.name;
+  showExif(file, exifBefore);
 
   const url = URL.createObjectURL(file);
   const img = new Image();
@@ -113,5 +164,5 @@ downloadBtn.addEventListener("click", function () {
   setTimeout(function () {
     URL.revokeObjectURL(a.href);
   }, 1000);
-  
+
 });
