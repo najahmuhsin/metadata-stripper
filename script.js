@@ -5,6 +5,8 @@ const dropzone = document.getElementById("dropzone");
 const preview = document.getElementById("preview");
 const comparison = document.getElementById("comparison");
 const exifBefore = document.getElementById("exif-before");
+const results = document.getElementById("results");
+const errorBox = document.getElementById("error");
 let cleanBlob = null;
 const downloadBtn = document.getElementById("download");
 let originalName = "image";
@@ -70,18 +72,20 @@ async function showExif(source, box) {
 }
 
 function handleFile(file) {
+  results.hidden = true;
+  errorBox.textContent = "";
   exifBefore.textContent = "Nothing yet.";
   preview.removeAttribute("src");
   comparison.textContent = "";
   downloadBtn.disabled = true;
   cleanBlob = null;
+
   if (!file) {
-    output.textContent = "No file chosen yet.";
     return;
   }
 
   if (file.type !== "image/jpeg" && file.type !== "image/png") {
-    output.textContent = "Error: only JPEG and PNG files are supported.";
+    errorBox.textContent = "Error: only JPEG and PNG files are supported.";
     return;
   }
 
@@ -98,6 +102,7 @@ function handleFile(file) {
       "Size: " + file.size + " bytes\n" +
       "Dimensions: " + img.naturalWidth + " x " + img.naturalHeight + " px";
     preview.src = url;
+    results.hidden = false;
     const canvas = document.createElement("canvas");
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;

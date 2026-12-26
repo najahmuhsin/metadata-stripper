@@ -35,3 +35,11 @@
 #exif-before td:first-child {
   font-weight: bold;
 }
+
+[hidden] {
+  display: none !important;
+}
+
+#error {
+  color: crimson;
+}

@@ -15,16 +15,20 @@
         </div>
 
         <input type="file" id="picker" accept="image/jpeg, image/png">
-        <p id="output">No file chosen yet.</p>
-        <img id="preview" alt="Preview of the chosen image">
-        <p id="comparison"></p>
+        <p id="error"></p>
+
+        <div id="results" hidden>
+            <p id="output"></p>
+            <img id="preview" alt="Preview of the chosen image">
+            <p id="comparison"></p>
+           
+        </div>
         <h2>Hidden metadata found</h2>
         <div id="exif-before">Nothing yet.</div>
 
         <br>
         <button id="download" disabled>Download clean image</button>
 
-        <script src="script.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
         <script src="script.js"></script>
     </body>
