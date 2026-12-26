@@ -18,6 +18,8 @@ const maxHeightInput = document.getElementById("max-height");
 let currentFile = null;
 let currentImg = null;
 let jobId = 0;
+const formatSelect = document.getElementById("format");
+let cleanExt = ".jpg";
 
 
 function formatSize(bytes) {
@@ -79,11 +81,19 @@ async function showExif(source, box) {
   }
 }
 
+function extensionFor(type) {
+  if (type === "image/jpeg") return ".jpg";
+  if (type === "image/png") return ".png";
+  if (type === "image/webp") return ".webp";
+  return ".img";
+}
+
 function processImage() {
   if (!currentFile || !currentImg) return;
 
   const file = currentFile;
   const img = currentImg;
+  const outType = formatSelect.value === "same" ? file.type : formatSelect.value;
   const myJob = ++jobId;          // number this run
 
   downloadBtn.disabled = true;
@@ -105,7 +115,11 @@ function processImage() {
   canvas.width = width;
   canvas.height = height;
 
-  const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d");
+  if (outType === "image/jpeg") {
+    ctx.fillStyle = "white";                 // JPEG has no transparency
+    ctx.fillRect(0, 0, width, height);
+  }
   ctx.drawImage(img, 0, 0, width, height);
 
   canvas.toBlob(function (blob) {
@@ -113,6 +127,7 @@ function processImage() {
     if (!blob) return;
 
     cleanBlob = blob;
+    cleanExt = extensionFor(blob.type);      // what the browser REALLY produced
     downloadBtn.disabled = false;
 
     const diff = file.size - blob.size;
@@ -130,9 +145,12 @@ function processImage() {
       "Before: " + formatSize(file.size) +
       "  →  After: " + formatSize(blob.size) + " " + change + "\n" +
       "Clean dimensions: " + width + " x " + height + " px";
-
+        if (outType !== blob.type) {
+      comparison.textContent += "\nNote: this browser could not make " +
+        outType + ", so it produced " + blob.type + " instead.";
+    }
     showExif(blob, exifAfter);
-  }, file.type, qualityInput.value / 100);
+  }, outType, qualityInput.value / 100);
 }
 
 function handleFile(file) {
@@ -206,10 +224,9 @@ downloadBtn.addEventListener("click", function () {
   a.href = URL.createObjectURL(cleanBlob);
 
   // photo to clean photo
-  const dot = originalName.lastIndexOf(".");
-  const base = originalName.substring(0, dot);
-  const ext = originalName.substring(dot);
-  a.download = base + "-clean" + ext;
+    const dot = originalName.lastIndexOf(".");
+  const base = dot > 0 ? originalName.substring(0, dot) : originalName;
+  a.download = base + "-clean" + cleanExt;
 
   a.click();
   setTimeout(function () {
@@ -225,3 +242,4 @@ qualityInput.addEventListener("input", function () {
 qualityInput.addEventListener("change", processImage);   // re-encode on release
 maxWidthInput.addEventListener("change", processImage);
 maxHeightInput.addEventListener("change", processImage);
+formatSelect.addEventListener("change", processImage);
