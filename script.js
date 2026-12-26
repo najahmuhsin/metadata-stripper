@@ -20,6 +20,8 @@ let currentImg = null;
 let jobId = 0;
 const formatSelect = document.getElementById("format");
 let cleanExt = ".jpg";
+const fileListBox = document.getElementById("file-list");
+let batchFiles = [];
 
 
 function formatSize(bytes) {
@@ -198,8 +200,36 @@ function handleFile(file) {
   img.src = url;
 }
 
+function handleFiles(list) {
+  const all = Array.from(list);
+
+  const valid = all.filter(function (f) {
+    return f.type === "image/jpeg" || f.type === "image/png";
+  });
+  const skipped = all.length - valid.length;
+
+  batchFiles = valid;
+
+  fileListBox.textContent = "";
+  for (let i = 0; i < valid.length; i++) {
+    const li = document.createElement("li");
+    li.textContent = valid[i].name + " (" + formatSize(valid[i].size) + ")";
+    fileListBox.appendChild(li);
+  }
+
+  if (valid.length === 0) {
+    handleFile(all[0]);
+  } else {
+    handleFile(valid[0]);
+  }
+
+  if (valid.length > 0 && skipped > 0) {
+    errorBox.textContent = skipped + " file(s) skipped: only JPEG and PNG are supported.";
+  }
+}
+
 picker.addEventListener("change", function () {
-  handleFile(picker.files[0]);
+  handleFiles(picker.files);
 });
 
 dropzone.addEventListener("dragover", function (event) {
@@ -214,7 +244,7 @@ dropzone.addEventListener("dragleave", function () {
 dropzone.addEventListener("drop", function (event) {
   event.preventDefault();            // stops the browser opening the image
   dropzone.classList.remove("active");
-  handleFile(event.dataTransfer.files[0]);
+  handleFiles(event.dataTransfer.files);
 });
 
 downloadBtn.addEventListener("click", function () {
