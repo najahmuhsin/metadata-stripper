@@ -20,6 +20,22 @@
         <div id="results" hidden>
             <p id="output"></p>
             <img id="preview" alt="Preview of the chosen image">
+                        <div id="controls">
+                <label>
+                    Quality:
+                    <input type="range" id="quality" min="10" max="100" value="92">
+                    <span id="quality-value">92</span>% (JPEG only)
+                </label>
+                <br>
+                <label>
+                    Max width:
+                    <input type="number" id="max-width" min="1" placeholder="original"> px
+                </label>
+                <label>
+                    Max height:
+                    <input type="number" id="max-height" min="1" placeholder="original"> px
+                </label>
+            </div>
             <p id="comparison"></p>
            
         </div>

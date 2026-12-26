@@ -46,3 +46,12 @@
 #error {
   color: crimson;
 }
+
+#controls {
+  margin: 12px 0;
+  line-height: 2;
+}
+
+#controls input[type="number"] {
+  width: 90px;
+}

@@ -11,6 +11,13 @@ let cleanBlob = null;
 const downloadBtn = document.getElementById("download");
 let originalName = "image";
 const exifAfter = document.getElementById("exif-after");
+const qualityInput = document.getElementById("quality");
+const qualityValue = document.getElementById("quality-value");
+const maxWidthInput = document.getElementById("max-width");
+const maxHeightInput = document.getElementById("max-height");
+let currentFile = null;
+let currentImg = null;
+let jobId = 0;
 
 
 function formatSize(bytes) {
@@ -72,15 +79,74 @@ async function showExif(source, box) {
   }
 }
 
+function processImage() {
+  if (!currentFile || !currentImg) return;
+
+  const file = currentFile;
+  const img = currentImg;
+  const myJob = ++jobId;          // number this run
+
+  downloadBtn.disabled = true;
+
+  // Work out the new size, keeping the proportions
+  const maxW = parseInt(maxWidthInput.value);
+  const maxH = parseInt(maxHeightInput.value);
+  let scale = 1;
+  if (maxW > 0 && img.naturalWidth > maxW) {
+    scale = Math.min(scale, maxW / img.naturalWidth);
+  }
+  if (maxH > 0 && img.naturalHeight > maxH) {
+    scale = Math.min(scale, maxH / img.naturalHeight);
+  }
+  const width = Math.round(img.naturalWidth * scale);
+  const height = Math.round(img.naturalHeight * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(img, 0, 0, width, height);
+
+  canvas.toBlob(function (blob) {
+    if (myJob !== jobId) return;  // a newer run exists, ignore this one
+    if (!blob) return;
+
+    cleanBlob = blob;
+    downloadBtn.disabled = false;
+
+    const diff = file.size - blob.size;
+    const percent = (Math.abs(diff) / file.size * 100).toFixed(1);
+    let change;
+    if (diff > 0) {
+      change = "(" + percent + "% smaller)";
+    } else if (diff < 0) {
+      change = "(" + percent + "% larger)";
+    } else {
+      change = "(same size)";
+    }
+
+    comparison.textContent =
+      "Before: " + formatSize(file.size) +
+      "  →  After: " + formatSize(blob.size) + " " + change + "\n" +
+      "Clean dimensions: " + width + " x " + height + " px";
+
+    showExif(blob, exifAfter);
+  }, file.type, qualityInput.value / 100);
+}
+
 function handleFile(file) {
-    exifAfter.textContent = "No file chosen yet.";
   results.hidden = true;
   errorBox.textContent = "";
   exifBefore.textContent = "No file chosen yet.";
+  exifAfter.textContent = "No file chosen yet.";
   preview.removeAttribute("src");
   comparison.textContent = "";
   downloadBtn.disabled = true;
   cleanBlob = null;
+  currentFile = null;
+  currentImg = null;
+  jobId++;                        // cancels any run still in progress
 
   if (!file) {
     return;
@@ -105,35 +171,10 @@ function handleFile(file) {
       "Dimensions: " + img.naturalWidth + " x " + img.naturalHeight + " px";
     preview.src = url;
     results.hidden = false;
-    const canvas = document.createElement("canvas");
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
 
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img, 0, 0);
-
-    canvas.toBlob(function (blob) {
-      cleanBlob = blob;
-      console.log("Clean file size:", blob.size, "bytes");
-      downloadBtn.disabled = false;
-      const diff = file.size - blob.size;
-      const percent = (Math.abs(diff) / file.size * 100).toFixed(1);
-      let change;
-      if (diff > 0) {
-        change = "(" + percent + "% smaller)";
-      } else if (diff < 0) {
-        change = "(" + percent + "% larger)";
-      } else {
-        change = "(same size)";
-      }
-
-      comparison.textContent =
-        "Before: " + formatSize(file.size) +
-        "  →  After: " + formatSize(blob.size) + " " + change;
-
-        showExif(blob, exifAfter);
-    }, file.type, 0.92);
-  
+    currentFile = file;
+    currentImg = img;
+    processImage();
   };
 
   img.src = url;
@@ -176,3 +217,11 @@ downloadBtn.addEventListener("click", function () {
   }, 1000);
 
 });
+
+qualityInput.addEventListener("input", function () {
+  qualityValue.textContent = qualityInput.value;   // live label while dragging
+});
+
+qualityInput.addEventListener("change", processImage);   // re-encode on release
+maxWidthInput.addEventListener("change", processImage);
+maxHeightInput.addEventListener("change", processImage);
