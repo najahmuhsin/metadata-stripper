@@ -22,6 +22,8 @@ const formatSelect = document.getElementById("format");
 let cleanExt = ".jpg";
 const fileListBox = document.getElementById("file-list");
 let batchFiles = [];
+const batchResultsBox = document.getElementById("batch-results");
+let batchResults = [];  
 
 
 function formatSize(bytes) {
@@ -88,6 +90,85 @@ function extensionFor(type) {
   if (type === "image/png") return ".png";
   if (type === "image/webp") return ".webp";
   return ".img";
+}
+
+function loadImage(file) {
+  return new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not load " + file.name));
+    };
+    img.src = url;
+  });
+}
+
+async function cleanOne(file) {
+  const img = await loadImage(file);
+
+  const outType = formatSelect.value === "same" ? file.type : formatSelect.value;
+
+  const maxW = parseInt(maxWidthInput.value);
+  const maxH = parseInt(maxHeightInput.value);
+  let scale = 1;
+  if (maxW > 0 && img.naturalWidth > maxW) {
+    scale = Math.min(scale, maxW / img.naturalWidth);
+  }
+  if (maxH > 0 && img.naturalHeight > maxH) {
+    scale = Math.min(scale, maxH / img.naturalHeight);
+  }
+  const width = Math.round(img.naturalWidth * scale);
+  const height = Math.round(img.naturalHeight * scale);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (outType === "image/jpeg") {
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const blob = await new Promise(function (resolve) {
+    canvas.toBlob(resolve, outType, qualityInput.value / 100);
+  });
+  if (!blob) throw new Error("Could not encode " + file.name);
+
+  const dot = file.name.lastIndexOf(".");
+  const base = dot > 0 ? file.name.substring(0, dot) : file.name;
+
+  return {
+    name: base + "-clean" + extensionFor(blob.type),
+    blob: blob,
+    before: file.size,
+    after: blob.size
+  };
+}
+
+async function cleanBatch(files) {
+  batchResults = [];
+  batchResultsBox.textContent = "";
+
+  for (let i = 0; i < files.length; i++) {
+    const li = document.createElement("li");
+    li.textContent = files[i].name + ": working...";
+    batchResultsBox.appendChild(li);
+
+    try {
+      const result = await cleanOne(files[i]);
+      batchResults.push(result);
+      li.textContent = result.name + ": " + formatSize(result.before) +
+        " → " + formatSize(result.after);
+    } catch (error) {
+      li.textContent = files[i].name + ": failed (" + error.message + ")";
+    }
+  }
 }
 
 function processImage() {
@@ -226,6 +307,7 @@ function handleFiles(list) {
   if (valid.length > 0 && skipped > 0) {
     errorBox.textContent = skipped + " file(s) skipped: only JPEG and PNG are supported.";
   }
+  cleanBatch(valid);
 }
 
 picker.addEventListener("change", function () {
