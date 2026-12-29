@@ -1,31 +1,17 @@
 
 const picker = document.getElementById("picker");
-const output = document.getElementById("output");
 const dropzone = document.getElementById("dropzone");
-const preview = document.getElementById("preview");
-const comparison = document.getElementById("comparison");
-const exifBefore = document.getElementById("exif-before");
-const results = document.getElementById("results");
 const errorBox = document.getElementById("error");
-let cleanBlob = null;
-const downloadBtn = document.getElementById("download");
-let originalName = "image";
-const exifAfter = document.getElementById("exif-after");
 const qualityInput = document.getElementById("quality");
 const qualityValue = document.getElementById("quality-value");
 const maxWidthInput = document.getElementById("max-width");
 const maxHeightInput = document.getElementById("max-height");
-let currentFile = null;
-let currentImg = null;
-let jobId = 0;
 const formatSelect = document.getElementById("format");
-let cleanExt = ".jpg";
-const fileListBox = document.getElementById("file-list");
 let batchFiles = [];
-const batchResultsBox = document.getElementById("batch-results");
 let batchResults = [];  
 const zipBtn = document.getElementById("download-zip");
 let batchJob = 0;
+const cardsBox = document.getElementById("cards");
 
 
 function formatSize(bytes) {
@@ -157,185 +143,149 @@ async function cleanOne(file) {
     name: base + "-clean" + extensionFor(blob.type),
     blob: blob,
     before: file.size,
-    after: blob.size
+    after: blob.size,
+    origWidth: img.naturalWidth,
+    origHeight: img.naturalHeight,
+    width: width,
+    height: height
   };
 }
 
 
 
+function downloadBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(function () {
+    URL.revokeObjectURL(a.href);
+  }, 1000);
+}
+
+function makeCard(file) {
+  const root = document.createElement("div");
+  root.className = "card";
+
+  const thumb = document.createElement("img");
+  thumb.className = "thumb";
+  thumb.alt = "Preview of " + file.name;
+  const thumbUrl = URL.createObjectURL(file);
+  thumb.onload = function () {
+    URL.revokeObjectURL(thumbUrl);
+  };
+  thumb.src = thumbUrl;
+
+  const title = document.createElement("h3");
+  title.textContent = file.name;
+
+  const status = document.createElement("p");
+  status.className = "status";
+  status.textContent = "Original: " + formatSize(file.size) + " (cleaning...)";
+
+  const headBefore = document.createElement("h4");
+  headBefore.textContent = "Hidden metadata found";
+  const exifBefore = document.createElement("div");
+
+  const headAfter = document.createElement("h4");
+  headAfter.textContent = "Metadata in the clean copy";
+  const exifAfter = document.createElement("div");
+
+  const btn = document.createElement("button");
+  btn.textContent = "Download clean image";
+  btn.disabled = true;
+
+  root.append(thumb, title, status, headBefore, exifBefore, headAfter, exifAfter, btn);
+  return { root: root, status: status, exifBefore: exifBefore, exifAfter: exifAfter, btn: btn };
+}
+
+function fillCard(card, result) {
+  const diff = result.before - result.after;
+  const percent = (Math.abs(diff) / result.before * 100).toFixed(1);
+  let change;
+  if (diff > 0) {
+    change = "(" + percent + "% smaller)";
+  } else if (diff < 0) {
+    change = "(" + percent + "% larger)";
+  } else {
+    change = "(same size)";
+  }
+
+  card.status.textContent =
+    "Original: " + result.origWidth + " x " + result.origHeight + " px, " +
+    formatSize(result.before) + "\n" +
+    "Clean: " + result.width + " x " + result.height + " px, " +
+    formatSize(result.after) + " " + change;
+
+  showExif(result.blob, card.exifAfter);
+
+  card.btn.disabled = false;
+  card.btn.onclick = function () {
+    downloadBlob(result.blob, result.name);
+  };
+}
 
 async function cleanBatch(files) {
   const myBatch = ++batchJob;
   batchResults = [];
-  batchResultsBox.textContent = "";
+  cardsBox.textContent = "";
   zipBtn.disabled = true;
 
   for (let i = 0; i < files.length; i++) {
-    const li = document.createElement("li");
-    li.textContent = files[i].name + ": working...";
-    batchResultsBox.appendChild(li);
+    const file = files[i];
+    const card = makeCard(file);
+    cardsBox.appendChild(card.root);
+    showExif(file, card.exifBefore);
 
     try {
-      const result = await cleanOne(files[i]);
+      const result = await cleanOne(file);
       if (myBatch !== batchJob) return;
       batchResults.push(result);
-      li.textContent = result.name + ": " + formatSize(result.before) +
-        " → " + formatSize(result.after);
+      fillCard(card, result);
     } catch (error) {
-      li.textContent = files[i].name + ": failed (" + error.message + ")";
+      if (myBatch !== batchJob) return;
+      card.status.textContent = "Failed: " + error.message;
     }
   }
+
   zipBtn.disabled = batchResults.length === 0;
 }
 
-
-
-
-function processImage() {
-  if (!currentFile || !currentImg) return;
-
-  const file = currentFile;
-  const img = currentImg;
-  const outType = formatSelect.value === "same" ? file.type : formatSelect.value;
-  const myJob = ++jobId;          // number this run
-
-  downloadBtn.disabled = true;
-
-  // Work out the new size, keeping the proportions
-  const maxW = parseInt(maxWidthInput.value);
-  const maxH = parseInt(maxHeightInput.value);
-  let scale = 1;
-  if (maxW > 0 && img.naturalWidth > maxW) {
-    scale = Math.min(scale, maxW / img.naturalWidth);
-  }
-  if (maxH > 0 && img.naturalHeight > maxH) {
-    scale = Math.min(scale, maxH / img.naturalHeight);
-  }
-  const width = Math.round(img.naturalWidth * scale);
-  const height = Math.round(img.naturalHeight * scale);
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-
-    const ctx = canvas.getContext("2d");
-  if (outType === "image/jpeg") {
-    ctx.fillStyle = "white";                 // JPEG has no transparency
-    ctx.fillRect(0, 0, width, height);
-  }
-  ctx.drawImage(img, 0, 0, width, height);
-
-  canvas.toBlob(function (blob) {
-    if (myJob !== jobId) return;  // a newer run exists, ignore this one
-    if (!blob) return;
-
-    cleanBlob = blob;
-    cleanExt = extensionFor(blob.type);      // what the browser REALLY produced
-    downloadBtn.disabled = false;
-
-    const diff = file.size - blob.size;
-    const percent = (Math.abs(diff) / file.size * 100).toFixed(1);
-    let change;
-    if (diff > 0) {
-      change = "(" + percent + "% smaller)";
-    } else if (diff < 0) {
-      change = "(" + percent + "% larger)";
-    } else {
-      change = "(same size)";
-    }
-
-    comparison.textContent =
-      "Before: " + formatSize(file.size) +
-      "  →  After: " + formatSize(blob.size) + " " + change + "\n" +
-      "Clean dimensions: " + width + " x " + height + " px";
-        if (outType !== blob.type) {
-      comparison.textContent += "\nNote: this browser could not make " +
-        outType + ", so it produced " + blob.type + " instead.";
-    }
-    showExif(blob, exifAfter);
-  }, outType, qualityInput.value / 100);
-}
-
-
-
-
-function handleFile(file) {
-  results.hidden = true;
-  errorBox.textContent = "";
-  exifBefore.textContent = "No file chosen yet.";
-  exifAfter.textContent = "No file chosen yet.";
-  preview.removeAttribute("src");
-  comparison.textContent = "";
-  downloadBtn.disabled = true;
-  cleanBlob = null;
-  currentFile = null;
-  currentImg = null;
-  jobId++;                        // cancels any run still in progress
-
-  if (!file) {
-    return;
-  }
-
-  if (file.type !== "image/jpeg" && file.type !== "image/png") {
-    errorBox.textContent = "Error: only JPEG and PNG files are supported.";
-    return;
-  }
-
-  originalName = file.name;
-  showExif(file, exifBefore);
-
-  const url = URL.createObjectURL(file);
-  const img = new Image();
-
-  img.onload = function () {
-    output.textContent =
-      "File: " + file.name + "\n" +
-      "Type: " + file.type + "\n" +
-      "Size: " + file.size + " bytes\n" +
-      "Dimensions: " + img.naturalWidth + " x " + img.naturalHeight + " px";
-    preview.src = url;
-    results.hidden = false;
-
-    currentFile = file;
-    currentImg = img;
-    processImage();
-  };
-
-  img.src = url;
-}
-
-
-
-
-
 function handleFiles(list) {
   const all = Array.from(list);
-
   const valid = all.filter(function (f) {
     return f.type === "image/jpeg" || f.type === "image/png";
   });
   const skipped = all.length - valid.length;
 
   batchFiles = valid;
-
-  fileListBox.textContent = "";
-  for (let i = 0; i < valid.length; i++) {
-    const li = document.createElement("li");
-    li.textContent = valid[i].name + " (" + formatSize(valid[i].size) + ")";
-    fileListBox.appendChild(li);
-  }
+  errorBox.textContent = "";
 
   if (valid.length === 0) {
-    handleFile(all[0]);
-  } else {
-    handleFile(valid[0]);
+    batchJob++;                       // cancel any batch still running
+    cardsBox.textContent = "";
+    zipBtn.disabled = true;
+    if (all.length > 0) {
+      errorBox.textContent = "Error: only JPEG and PNG files are supported.";
+    }
+    return;
   }
 
-  if (valid.length > 0 && skipped > 0) {
+  if (skipped > 0) {
     errorBox.textContent = skipped + " file(s) skipped: only JPEG and PNG are supported.";
   }
   cleanBatch(valid);
 }
+
+function rerun() {
+  if (batchFiles.length > 0) {
+    cleanBatch(batchFiles);
+  }
+}
+
+
+
+
 
 picker.addEventListener("change", function () {
   handleFiles(picker.files);
@@ -356,30 +306,8 @@ dropzone.addEventListener("drop", function (event) {
   handleFiles(event.dataTransfer.files);
 });
 
-downloadBtn.addEventListener("click", function () {
-  if (!cleanBlob) return;
 
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(cleanBlob);
 
-  // photo to clean photo
-    const dot = originalName.lastIndexOf(".");
-  const base = dot > 0 ? originalName.substring(0, dot) : originalName;
-  a.download = base + "-clean" + cleanExt;
-
-  a.click();
-  setTimeout(function () {
-    URL.revokeObjectURL(a.href);
-  }, 1000);
-
-});
-
-function rerun() {
-  processImage();                      // refresh the single-image panel
-  if (batchFiles.length > 0) {
-    cleanBatch(batchFiles);            // re-clean every file with the new settings
-  }
-}
 
 qualityInput.addEventListener("input", function () {
   qualityValue.textContent = qualityInput.value;
