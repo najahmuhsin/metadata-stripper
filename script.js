@@ -25,6 +25,7 @@ let batchFiles = [];
 const batchResultsBox = document.getElementById("batch-results");
 let batchResults = [];  
 const zipBtn = document.getElementById("download-zip");
+let batchJob = 0;
 
 
 function formatSize(bytes) {
@@ -86,12 +87,18 @@ async function showExif(source, box) {
   }
 }
 
+
+
+
 function extensionFor(type) {
   if (type === "image/jpeg") return ".jpg";
   if (type === "image/png") return ".png";
   if (type === "image/webp") return ".webp";
   return ".img";
 }
+
+
+
 
 function loadImage(file) {
   return new Promise(function (resolve, reject) {
@@ -108,6 +115,8 @@ function loadImage(file) {
     img.src = url;
   });
 }
+
+
 
 async function cleanOne(file) {
   const img = await loadImage(file);
@@ -152,7 +161,11 @@ async function cleanOne(file) {
   };
 }
 
+
+
+
 async function cleanBatch(files) {
+  const myBatch = ++batchJob;
   batchResults = [];
   batchResultsBox.textContent = "";
   zipBtn.disabled = true;
@@ -164,6 +177,7 @@ async function cleanBatch(files) {
 
     try {
       const result = await cleanOne(files[i]);
+      if (myBatch !== batchJob) return;
       batchResults.push(result);
       li.textContent = result.name + ": " + formatSize(result.before) +
         " → " + formatSize(result.after);
@@ -173,6 +187,9 @@ async function cleanBatch(files) {
   }
   zipBtn.disabled = batchResults.length === 0;
 }
+
+
+
 
 function processImage() {
   if (!currentFile || !currentImg) return;
@@ -239,6 +256,9 @@ function processImage() {
   }, outType, qualityInput.value / 100);
 }
 
+
+
+
 function handleFile(file) {
   results.hidden = true;
   errorBox.textContent = "";
@@ -283,6 +303,10 @@ function handleFile(file) {
 
   img.src = url;
 }
+
+
+
+
 
 function handleFiles(list) {
   const all = Array.from(list);
@@ -350,14 +374,21 @@ downloadBtn.addEventListener("click", function () {
 
 });
 
+function rerun() {
+  processImage();                      // refresh the single-image panel
+  if (batchFiles.length > 0) {
+    cleanBatch(batchFiles);            // re-clean every file with the new settings
+  }
+}
+
 qualityInput.addEventListener("input", function () {
-  qualityValue.textContent = qualityInput.value;   // live label while dragging
+  qualityValue.textContent = qualityInput.value;
 });
 
-qualityInput.addEventListener("change", processImage);   // re-encode on release
-maxWidthInput.addEventListener("change", processImage);
-maxHeightInput.addEventListener("change", processImage);
-formatSelect.addEventListener("change", processImage);
+qualityInput.addEventListener("change", rerun);
+maxWidthInput.addEventListener("change", rerun);
+maxHeightInput.addEventListener("change", rerun);
+formatSelect.addEventListener("change", rerun);
 
 zipBtn.addEventListener("click", async function () {
   if (batchResults.length === 0) return;
