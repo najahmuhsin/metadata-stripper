@@ -24,6 +24,7 @@ const fileListBox = document.getElementById("file-list");
 let batchFiles = [];
 const batchResultsBox = document.getElementById("batch-results");
 let batchResults = [];  
+const zipBtn = document.getElementById("download-zip");
 
 
 function formatSize(bytes) {
@@ -154,6 +155,7 @@ async function cleanOne(file) {
 async function cleanBatch(files) {
   batchResults = [];
   batchResultsBox.textContent = "";
+  zipBtn.disabled = true;
 
   for (let i = 0; i < files.length; i++) {
     const li = document.createElement("li");
@@ -169,6 +171,7 @@ async function cleanBatch(files) {
       li.textContent = files[i].name + ": failed (" + error.message + ")";
     }
   }
+  zipBtn.disabled = batchResults.length === 0;
 }
 
 function processImage() {
@@ -355,3 +358,36 @@ qualityInput.addEventListener("change", processImage);   // re-encode on release
 maxWidthInput.addEventListener("change", processImage);
 maxHeightInput.addEventListener("change", processImage);
 formatSelect.addEventListener("change", processImage);
+
+zipBtn.addEventListener("click", async function () {
+  if (batchResults.length === 0) return;
+
+  zipBtn.disabled = true;
+  zipBtn.textContent = "Building zip...";
+
+  const zip = new JSZip();
+  const used = {};
+
+  for (let i = 0; i < batchResults.length; i++) {
+    let name = batchResults[i].name;
+    if (used[name]) {
+      const dot = name.lastIndexOf(".");
+      name = name.substring(0, dot) + "-" + used[name] + name.substring(dot);
+    }
+    used[batchResults[i].name] = (used[batchResults[i].name] || 0) + 1;
+    zip.file(name, batchResults[i].blob);
+  }
+
+  const zipBlob = await zip.generateAsync({ type: "blob" });
+
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(zipBlob);
+  a.download = "clean-images.zip";
+  a.click();
+  setTimeout(function () {
+    URL.revokeObjectURL(a.href);
+  }, 1000);
+
+  zipBtn.textContent = "Download all as .zip";
+  zipBtn.disabled = false;
+});
